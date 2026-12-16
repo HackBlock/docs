@@ -1,163 +1,155 @@
 ---
-title: "Guía Whitelisting Microsoft Defender"
-description: "Guía completa."
+title: "Whitelisting en Microsoft 365 (Defender)"
+description: "Configuración única por cliente para que los simulacros de HackBlock lleguen a bandeja y sus enlaces funcionen."
 ---
 
-# Whitelisting en Microsoft Defender
+Guía para que el equipo de IT configure Microsoft Defender for Office 365 y Exchange Online antes de los simulacros de phishing de HackBlock.
 
-Guía paso a paso para que el equipo de informática configure las exclusiones necesarias antes de iniciar simulacros de phishing con HackBlock.
+**Plataforma:** Microsoft 365 (Defender for Office 365 + Exchange Online)  
+**Tipo:** Prerrequisito. Se configura una sola vez.
 
-**Plataforma:** Microsoft Defender for Office 365  
-**Tipo:** Prerrequisito — debe completarse antes del inicio de algunas campañas
-
----
-
-## ¿Por qué es necesario?
-
-Microsoft Defender for Office 365 analiza activamente los emails entrantes y los enlaces que contienen. Sin estas exclusiones ocurren dos problemas:
-
-- Los emails de simulación son bloqueados o enviados a cuarentena antes de llegar al buzón.
-- Microsoft Safe Links intercepta y bloquea los enlaces del email cuando el usuario intenta hacer clic, aunque el email haya llegado correctamente.
-
-Ambos casos invalidan los resultados de la campaña.
-
-Aunque un criminal cuente con los medios para saltarse estas medidas, el estandar en el sector pasa siempre por un whitelisting previo.
+<Note>
+**Se configura una vez y no hay que volver a tocarla.** La configuración es válida para todas las campañas, aunque cambien los dominios de señuelo de cada simulacro.
+</Note>
 
 ---
 
-## Datos de tu campaña
+## Valores que te facilita HackBlock
 
-Antes de comenzar, HackBlock te habrá proporcionado distintos datos. Para esta documentación, y como placeholders, usaremos los siguientes:
+| Campo | Qué es |
+|-------|--------|
+| Dominio DKIM | El dominio fijo con el que HackBlock firma todos sus envíos. No es un dominio de campaña. |
+| IP o rango de envío | La IP o el rango CIDR desde el que HackBlock envía los correos. |
+| Patrones de URL de simulación | Uno o varios patrones con comodín de las páginas de simulación (formato `dominio/*` y, si aplica, `*.dominio/*`). |
+| Cabecera y valor | La cabecera y el valor que te facilita HackBlock, en privado, para la regla de flujo de correo. |
 
-| Campo            | Valor                                          |
-|------------------|------------------------------------------------|
-| IP de envío      | `1.1.1.1`                                  |
-| Dominio de campaña | `ejemplo.es`              |
-| URL de Simulación   | `[ejemplo.es]/*`                          |
+<Warning>
+No uses valores de ejemplo de esta guía. Introduce siempre los que te facilita HackBlock.
+</Warning>
 
-> **Nota:** El dominio de campaña suele ser específico en cada simulacro. El equipo de HackBlock debe de comunicarlo antes del inicio. No uses estos dominios o IPs ya que son placeholders genéricos.
-
----
-
-## Paso 1 — Configurar Entrega avanzada
-
-Esta configuración indica a Defender que los emails y enlaces de la campaña son una simulación autorizada, eximiéndolos de los filtros de amenazas.
-
-
-### Instrucciones
-
-1. Accede al portal de [Microsoft Defender](https://security.microsoft.com) e inicia sesión.
-![Whitelisting Microsoft defender](/images/whitelist-defender/whitelist-defender-1.png) 
-
-
-2. En el menú lateral, ve a **Colaboración y correo electrónico** → **Reglas y directivas**.
-![Whitelisting Microsoft defender](/images/whitelist-defender/whitelist-defender-2.png)   
-
-
-3. Haz clic en **Directivas de amenazas** → **Entrega avanzada**.
-![Whitelisting Microsoft defender](/images/whitelist-defender/whitelist-defender-3.png)   
-
-
-4. Selecciona la pestaña **simulación de phishing** y haz clic en **Editar**.
-![Whitelisting Microsoft defender](/images/whitelist-defender/whitelist-defender-4.png)   
-
-5. Despliega **Dominio** e introduce el dominio de la campaña:
-
-   ```
-   ejemplo.es
-   ```
-
-6. Despliega **Enviando IP** e introduce la dirección requerida:
-
-   ```
-   1.1.1.1
-   ```
-
-7. Despliega **Direcciones URL de simulación a permitir** e introduce la URL con wildcard:
-
-   ```
-   ejemplo.es/*
-   ```
-
-   > **¿Qué hace este campo?**  
-   > Indica a Microsoft Safe Links que no intercepte ni reescriba los enlaces del dominio de campaña. Sin esto, Safe Links bloqueará el enlace de phishing cuando el usuario haga clic, aunque el email haya llegado al buzón correctamente.
-
-![Whitelisting Microsoft defender](/images/whitelist-defender/whitelist-defender-5.png)   
-
-
-
-8. Haz clic en **Guardar** y luego en **Cerrar**.
-![Whitelisting Microsoft defender](/images/whitelist-defender/whitelist-defender-6.png)   
+<Note>
+**¿El dominio DKIM se ve en el correo?** No. Que todo vaya firmado con el mismo dominio DKIM no se ve en la vista normal del correo. El dominio de firma (`d=`) solo viaja en las cabeceras técnicas (`DKIM-Signature` y `Authentication-Results`). El empleado solo ve el remitente, que es el dominio de señuelo de cada campaña.
+</Note>
 
 ---
 
-## Paso 2 — Directiva de filtro de conexión
+## Paso 1. Entrega avanzada
 
-Este paso garantiza que los emails no sean rechazados a nivel de conexión SMTP antes de llegar al procesamiento de Defender.
+Es el mecanismo principal. Indica a Defender que los correos y enlaces de HackBlock son una simulación de phishing autorizada.
 
+<Steps>
+  <Step title="Entra en el portal de Microsoft Defender">
+    Accede a [security.microsoft.com](https://security.microsoft.com) e inicia sesión.
 
-### Instrucciones
-1. Accede al portal de [Microsoft Defender](https://security.microsoft.com) e inicia sesión.
-![Whitelisting Microsoft defender](/images/whitelist-defender/whitelist-defender-1.png) 
+    ![Portal de Microsoft Defender](/images/whitelist-defender/whitelist-defender-1.png)
+  </Step>
+  <Step title="Abre Entrega avanzada">
+    Ve a **Correo electrónico y colaboración** → **Directivas y reglas** → **Directivas de amenazas** → **Entrega avanzada**.
 
+    ![Directivas y reglas](/images/whitelist-defender/whitelist-defender-2.png)
 
-2. Ve a **Colaboración y correo electrónico** → **Reglas y directivas**.
-![Whitelisting Microsoft defender](/images/whitelist-defender/whitelist-defender-2.png)   
+    ![Entrega avanzada](/images/whitelist-defender/whitelist-defender-3.png)
+  </Step>
+  <Step title="Edita la pestaña Simulación de phishing">
+    Abre la pestaña **Simulación de phishing** y pulsa **Editar**.
 
+    ![Pestaña Simulación de phishing](/images/whitelist-defender/whitelist-defender-4.png)
+  </Step>
+  <Step title="Rellena los valores de HackBlock">
+    - **Dominio:** el dominio DKIM fijo de HackBlock, no un dominio de campaña.
+    - **IP de envío:** la IP o el rango CIDR de HackBlock.
+    - **Direcciones URL de simulación a permitir:** todos los patrones con comodín que te facilita HackBlock, uno por línea (formato `dominio/*`). Evita que Safe Links bloquee, abra o reescriba los enlaces.
 
-3. Haz clic en **Directivas de amenazas** → **Contra spam**.
-![Whitelisting Microsoft defender](/images/whitelist-defender/whitelist-defender-3.2.png)   
+    ![Campos de Entrega avanzada](/images/whitelist-defender/whitelist-defender-5.png)
+  </Step>
+  <Step title="Guarda y cierra">
+    Pulsa **Guardar** y después **Cerrar**.
 
-
-4. Ve a **Directiva de filtro de conexión**.
-![Whitelisting Microsoft defender](/images/whitelist-defender/whitelist-defender-4.2.png)   
-
-
-5. Haz click en "Editar directiva de filtro de conexión", añade las IP/s requeridas en el apartado **"Always allow messages from the following IP addresses or address range"**, y marca la casilla llamada "Turn on safe list":
-
-   ```
-   1.1.1.1
-   ```
-![Whitelisting Microsoft defender](/images/whitelist-defender/whitelist-defender-5.2.png)   
-
-
-6. Asegúrate de que la política está activa y haz clic en **Guardar**.
-![Whitelisting Microsoft defender](/images/whitelist-defender/whitelist-defender-6.2.png)   
+    ![Guardar](/images/whitelist-defender/whitelist-defender-6.png)
+  </Step>
+</Steps>
 
 ---
 
-## Paso 3 — Verificar el whitelisting
+## Paso 2. Regla de flujo de correo por cabecera
 
-Una vez completados los pasos anteriores, compruebe el funcionamiento del whitelisting junto al equipo de HackBlock con email de prueba a una cuenta del dominio. Verifica lo siguiente antes de confirmar:
+Es un refuerzo que no depende del dominio: funciona aunque HackBlock rote los dominios de señuelo.
 
-- [ ] **El email llega al buzón de entrada** — No debe aparecer en spam ni en cuarentena. Si no lo encuentras, revisa el Message Trace en el portal de Defender.
-- [ ] **El enlace dentro del email funciona** — Al hacer clic debe redirigir correctamente. Si aparece una página de advertencia de Safe Links, el campo Simulation URL no está configurado correctamente.
-- [ ] **No hay reescritura de URLs** — El enlace no debe transformarse en una URL de `safelinks.protection.outlook.com`. Si ocurre, Safe Links sigue activo sobre ese dominio.
+<Steps>
+  <Step title="Crea una regla nueva">
+    En el centro de administración de Exchange ([admin.exchange.microsoft.com](https://admin.exchange.microsoft.com)), ve a **Flujo de correo** → **Reglas** y crea una regla nueva.
+  </Step>
+  <Step title="Define la condición">
+    **El encabezado del mensaje** que te facilita HackBlock **incluye** el valor que te facilita HackBlock.
+  </Step>
+  <Step title="Define la acción">
+    **Modificar las propiedades del mensaje** → **establecer el nivel de confianza de correo no deseado (SCL)** → **Omitir el filtrado de correo no deseado**.
+  </Step>
+  <Step title="Guarda la regla">
+    Guarda la regla y comprueba que queda habilitada.
+  </Step>
+</Steps>
 
-> **Importante:** Confirma con el equipo de HackBlock una vez superada la verificación. Las campañas no se inician hasta recibir un visto positivo.
+<Warning>
+Esta regla omite el filtro de spam, pero **no** el de malware ni el de phishing de alta confianza. Por eso la Entrega avanzada (Paso 1) sigue siendo el mecanismo principal.
+</Warning>
+
+---
+
+## Paso 3. Directiva de filtro de conexión (opcional)
+
+<Steps>
+  <Step title="Abre la directiva de filtro de conexión">
+    En el portal de Defender, ve a **Directivas de amenazas** → **Contra el correo no deseado** → **Directiva de filtro de conexión**.
+
+    ![Contra el correo no deseado](/images/whitelist-defender/whitelist-defender-3.2.png)
+
+    ![Directiva de filtro de conexión](/images/whitelist-defender/whitelist-defender-4.2.png)
+  </Step>
+  <Step title="Añade la IP de HackBlock">
+    Pulsa **Editar directiva de filtro de conexión**. Añade la IP o el rango de HackBlock en **Permitir siempre los mensajes de las siguientes direcciones IP** y activa **la lista segura**.
+
+    ![Lista de IP permitidas](/images/whitelist-defender/whitelist-defender-5.2.png)
+  </Step>
+  <Step title="Guarda">
+    Pulsa **Guardar**.
+
+    ![Guardar la directiva](/images/whitelist-defender/whitelist-defender-6.2.png)
+  </Step>
+</Steps>
+
+---
+
+## Verificación
+
+HackBlock envía un correo de prueba a una cuenta de tu dominio. Comprueba que:
+
+- [ ] **Llega a la bandeja de entrada**, no a spam ni a cuarentena.
+- [ ] **El enlace funciona** sin aviso de Safe Links.
+- [ ] **El enlace no se reescribe** a `safelinks.protection.outlook.com`.
+
+<Warning>
+Ninguna campaña arranca hasta que confirmes estos tres puntos con HackBlock.
+</Warning>
 
 ---
 
 ## Troubleshooting
 
-### El email va a cuarentena o spam
+### El correo va a cuarentena o spam
 
-Revisa que la IP que le proporcionamos `EJ: 1.1.1.1` está correctamente añadida en la Directiva de filtro de conexión. Un error tipográfico es la causa más habitual. Puedes usar el **Seguimiento de mensajes de Exchange** (`security.microsoft.com` → Colaboración y correo electrónico → Seguimiento de mensajes de Exchange) para ver exactamente en qué punto fue bloqueado.
+Revisa que la IP o el rango de HackBlock está bien escrito en la Entrega avanzada y que la regla de flujo de correo está habilitada. Un error tipográfico es la causa más habitual. Usa el **Seguimiento de mensajes** de Exchange para ver en qué punto se filtró.
 
-### El enlace es bloqueado por Safe Links
+### Safe Links bloquea o reescribe el enlace
 
-Verifica el campo URL de simulacón en "Entrega avanzada". Debe incluir el wildcard `/*` al final del dominio. Ejemplo correcto: `ejemplo.es/*`.
-
-### El email no aparece en ningún sitio
-
-Usa el **Seguimiento de mensajes de Exchange** en el portal de Defender para rastrear el email por sender y recipient. Te mostrará si fue rechazado en capa de conexión, filtrado por anti-spam o puesto en cuarentena.
+Revisa el campo **Direcciones URL de simulación a permitir** en la Entrega avanzada. El patrón debe terminar en el comodín `/*`.
 
 ### Tienes otras herramientas de seguridad
 
-Defender no es el único punto de control. Si tu organización usa Proofpoint, Mimecast, Zscaler u otra solución de seguridad de email, es necesario configurar exclusiones adicionales. Contacta con HackBlock, existen guías específicas para algunas plataformas.
+Si tu organización usa Proofpoint, Mimecast, Zscaler u otra solución de correo, también hay que configurarla. Si tenéis un firewall o filtro web que bloquea dominios nuevos, puede que también haya que permitir la IP del servidor de simulación que te facilita HackBlock. Consulta [Configurar un Mail Connector](configurar-mail-conector) o contacta con HackBlock.
 
 ---
 
 ## Contacto
 
-¿Necesitas ayuda durante el proceso? Contacta con tu consultor de HackBlock o escribe a [contacto@hack-block.com](mailto:contacto@hack-block.com).
+¿Necesitas ayuda? Contacta con tu consultor de HackBlock o escribe a [contacto@hack-block.com](mailto:contacto@hack-block.com).

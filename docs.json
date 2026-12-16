@@ -26,10 +26,22 @@
               "paginas/empezando-con-simulacros-de-phishing",
               "paginas/whitelisting-overview",
               "paginas/evitar-filtros-antispam",
-              "paginas/guia-whitelist-defender",
-              "paginas/guia-whitelist-google",
               "paginas/configurar-mail-conector",
               "paginas/desactivar-whitelist-defender"
+            ]
+          },
+          {
+            "group": "Guías de whitelisting",
+            "pages": [
+              "paginas/guia-whitelist-defender",
+              "paginas/guia-whitelist-google"
+            ]
+          },
+          {
+            "group": "Reporte y medición",
+            "pages": [
+              "paginas/reporte-microsoft-365",
+              "paginas/reporte-google-workspace"
             ]
           },
           {

@@ -1,0 +1,97 @@
+---
+title: "Reporte en Google Workspace"
+description: "Habilita el canal de reporte y da acceso de lectura a HackBlock para medir el reporting rate."
+---
+
+Guía para que el equipo de IT prepare Google Workspace para que HackBlock pueda medir cuántos empleados reportan los simulacros.
+
+**Plataforma:** Google Workspace (Gmail)  
+**Tipo:** Prerrequisito para medir el reporting rate. Se configura una sola vez.
+
+---
+
+## ¿Por qué importa?
+
+Igual que en Microsoft 365, lo que demuestra el valor del programa es el **reporting rate**: cuánta gente reporta. Google no tiene un buzón de reportes nativo que una plataforma externa pueda leer, así que **esta parte la monta HackBlock**. A ti solo te pedimos que habilites el canal de reporte y, si hace falta, el acceso de lectura.
+
+## Quién hace qué
+
+| Lo haces tú (cliente) | Lo hace HackBlock |
+|-----------------------|-------------------|
+| Habilitar el canal de reporte (opción A u opción B) | Recibir o leer los reportes |
+| Solo en la opción B: dar acceso de lectura al buzón | Asociar cada reporte con su destinatario |
+| | Calcular el reporting rate en los informes |
+
+---
+
+## Paso 1. Canal de reporte para los usuarios
+
+<CardGroup cols={2}>
+  <Card title="Opción A (recomendada)" icon="puzzle-piece">
+    Despliega en toda la organización el **complemento de Gmail que te facilita HackBlock**. Envía cada reporte directamente a HackBlock y no hace falta ningún buzón ni acceso adicional.
+  </Card>
+  <Card title="Opción B" icon="inbox">
+    Crea un buzón de reportes dedicado, por ejemplo `buzon-reportes@tudominio.com`, al que los usuarios reenvían o etiquetan los correos sospechosos.
+  </Card>
+</CardGroup>
+
+### Opción A: desplegar el complemento
+
+<Steps>
+  <Step title="Abre las apps de Marketplace">
+    En [admin.google.com](https://admin.google.com), ve a **Apps** → **Google Workspace Marketplace apps**.
+  </Step>
+  <Step title="Instala el complemento para toda la organización">
+    Busca el complemento que te indica HackBlock e instálalo para **toda la organización**, o para la unidad organizativa que participa en los simulacros.
+  </Step>
+</Steps>
+
+### Opción B: crear el buzón de reportes
+
+<Steps>
+  <Step title="Crea el buzón">
+    Crea una cuenta o un buzón dedicado solo a reportes y comunica su dirección a HackBlock.
+  </Step>
+  <Step title="Informa a los empleados">
+    Indica a los empleados que reenvíen a ese buzón los correos sospechosos.
+  </Step>
+</Steps>
+
+---
+
+## Paso 2. Acceso de lectura para HackBlock (solo opción B)
+
+<Steps>
+  <Step title="Recibe los datos de HackBlock">
+    HackBlock te facilita el **Client ID** de su cuenta de servicio, o te indica cómo compartir el buzón.
+  </Step>
+  <Step title="Autoriza la delegación de todo el dominio">
+    En [admin.google.com](https://admin.google.com), ve a **Seguridad** → **Control de acceso y de datos** → **Controles de API** → **Delegación de todo el dominio** → **Añadir nuevo**. Introduce el Client ID que te facilita HackBlock y **solo** el scope `https://www.googleapis.com/auth/gmail.readonly`.
+  </Step>
+  <Step title="Confirma con HackBlock">
+    Avisa a tu consultor. HackBlock lee el buzón de reportes y asocia cada reporte con su destinatario.
+  </Step>
+</Steps>
+
+<Warning>
+La delegación de todo el dominio no se puede limitar a un buzón concreto: el scope `gmail.readonly` permite leer cualquier buzón del dominio. HackBlock solo accede al buzón de reportes, pero si tu política no lo permite, elige la **opción A** o pide a HackBlock la alternativa de compartir el buzón.
+</Warning>
+
+<Note>
+La recepción de los reportes y su asociación con cada destinatario las gestiona HackBlock. Tú solo habilitas el canal y, en la opción B, el acceso de lectura.
+</Note>
+
+---
+
+## Verificación
+
+HackBlock envía un correo de prueba. Repórtalo y confirmaremos que:
+
+- [ ] El reporte llega a HackBlock.
+- [ ] Se asocia a tu usuario.
+
+---
+
+## Contacto
+
+¿Necesitas ayuda? Contacta con tu consultor de HackBlock o escribe a [contacto@hack-block.com](mailto:contacto@hack-block.com).

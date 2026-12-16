@@ -1,0 +1,133 @@
+---
+title: "Reporte en Microsoft 365"
+description: "Habilita el botón de reportar, crea el buzón de reportes y da acceso de lectura a HackBlock para medir el reporting rate."
+---
+
+Guía para que el equipo de IT prepare Microsoft 365 para que HackBlock pueda medir cuántos empleados reportan los simulacros.
+
+**Plataforma:** Microsoft 365 (Defender for Office 365 + Entra ID)  
+**Tipo:** Prerrequisito para medir el reporting rate. Se configura una sola vez.
+
+---
+
+## ¿Por qué importa?
+
+Lo que demuestra el valor del programa no es cuánta gente cae, sino **cuánta gente reporta**. Para medir ese *reporting rate*, los reportes de los empleados tienen que llegar a un buzón que HackBlock pueda leer y asociar con cada destinatario de la campaña.
+
+## Quién hace qué
+
+| Lo haces tú (cliente) | Lo hace HackBlock |
+|-----------------------|-------------------|
+| Crear el buzón de reportes | Configurar la lectura del buzón en su plataforma |
+| Activar el botón de reportar y enrutarlo al buzón | Asociar cada reporte con su destinatario |
+| Registrar la aplicación en Entra ID y limitar su acceso a ese buzón | Calcular el reporting rate en los informes |
+| Enviar en privado el Tenant ID, el App ID y el secret | |
+
+<Warning>
+Los valores de esta guía son de ejemplo. Nunca publiques ni envíes por un canal abierto el Tenant ID, el App ID o el secret: compártelos con HackBlock solo por el canal privado que te indique tu consultor.
+</Warning>
+
+---
+
+## Paso 1. Buzón de reportes
+
+<Steps>
+  <Step title="Crea un buzón compartido dedicado">
+    En el centro de administración de Microsoft 365, crea un buzón compartido solo para reportes, por ejemplo `buzon-reportes@tudominio.com`. Usa el nombre que prefieras: solo tienes que comunicárselo a HackBlock.
+  </Step>
+</Steps>
+
+---
+
+## Paso 2. Botón de reportar y enrutado
+
+<Steps>
+  <Step title="Abre la configuración de mensajes notificados">
+    En el portal de [Microsoft Defender](https://security.microsoft.com), ve a **Configuración** → **Correo electrónico y colaboración** → **Configuración de mensajes notificados por el usuario**.
+  </Step>
+  <Step title="Activa el botón de reportar">
+    Activa el reporte con el **botón integrado de Microsoft** en Outlook. Si tu organización ya usa el complemento **Report Message** o **Report Phishing**, también vale.
+  </Step>
+  <Step title="Envía los reportes a tu buzón">
+    En **Enviar los mensajes notificados a**, elige la opción que incluye **el buzón de informes de mi organización** e indica el buzón del Paso 1. Si quieres, puedes enviarlos también a Microsoft.
+  </Step>
+  <Step title="Guarda">
+    Pulsa **Guardar**.
+  </Step>
+</Steps>
+
+<Note>
+Por defecto, Microsoft envía los reportes al buzón del administrador global. No lo uses: indica el buzón dedicado del Paso 1.
+</Note>
+
+<Note>
+Microsoft recomienda añadir el buzón de reportes como **buzón de SecOps** en **Entrega avanzada** (pestaña **Buzón de SecOps**). Así Defender no filtra ni mueve los mensajes que llegan reportados.
+</Note>
+
+---
+
+## Paso 3. Acceso de lectura para HackBlock
+
+HackBlock necesita leer **solo** el buzón de reportes. Se hace con una aplicación de Entra ID **sin permisos de API** y con el permiso de lectura limitado a ese buzón desde Exchange (RBAC para aplicaciones).
+
+<Steps>
+  <Step title="Registra una aplicación">
+    En [Entra ID](https://entra.microsoft.com), ve a **Aplicaciones** → **Registros de aplicaciones** → **Nuevo registro**. Créala como aplicación de **un solo inquilino** (single tenant) y ponle un nombre reconocible, por ejemplo `HackBlock - Buzón de reportes`.
+
+    <Warning>
+    **No añadas ningún permiso de API**, tampoco `Mail.Read`. Un `Mail.Read` añadido en Entra da acceso a todos los buzones de la organización. El acceso se concede en Exchange en el siguiente paso, limitado al buzón de reportes.
+    </Warning>
+  </Step>
+  <Step title="Crea un secret">
+    En **Certificados y secretos**, crea un secret de cliente con caducidad de **24 meses** (el máximo) y anota su valor: solo se muestra una vez.
+  </Step>
+  <Step title="Anota los identificadores">
+    Necesitas el **ID de aplicación (cliente)** del registro de la aplicación y el **ID de objeto** de la **aplicación empresarial** (Entra ID → **Aplicaciones empresariales** → tu aplicación).
+
+    <Note>
+    Usa el ID de objeto de la **aplicación empresarial**, no el que aparece en la página de registro de la aplicación. Son distintos.
+    </Note>
+  </Step>
+  <Step title="Limita el acceso al buzón de reportes">
+    Abre Azure Cloud Shell (PowerShell) o Exchange Online PowerShell y conéctate con `Connect-ExchangeOnline`. Si `Get-OrganizationConfig | Format-List IsDehydrated` devuelve `True`, ejecuta antes `Enable-OrganizationCustomization`.
+
+    Sustituye los tres valores y ejecuta:
+
+    ```powershell
+    $AppId    = "<ID de aplicación (cliente)>"
+    $ObjectId = "<ID de objeto de la aplicación empresarial>"
+    $Mailbox  = "<buzon-reportes@tudominio.com>"
+
+    New-ServicePrincipal -AppId $AppId -ObjectId $ObjectId -DisplayName "HackBlock Reporting Inbox"
+    New-ManagementScope -Name "HackBlock Reporting Inbox mailbox" -RecipientRestrictionFilter "PrimarySmtpAddress -eq '$Mailbox'"
+    New-ManagementRoleAssignment -App $ObjectId -Role "Application Mail.Read" -CustomResourceScope "HackBlock Reporting Inbox mailbox"
+    ```
+
+    Las asignaciones de roles en Exchange pueden tardar **hasta 2 horas** en aplicarse.
+  </Step>
+  <Step title="Envía los datos a HackBlock en privado">
+    Envía a tu consultor, por el canal privado acordado, el **Tenant ID**, el **App (client) ID**, el **secret** y la dirección del buzón de reportes.
+  </Step>
+</Steps>
+
+### Lo que hace HackBlock con esos datos
+
+- Configura el buzón de reportes en su plataforma y comprueba que **puede** leer el buzón de reportes y que **no puede** abrir ningún otro buzón.
+- Revisa el buzón cada pocos minutos y marca como reportado a cada empleado que reporta un simulacro.
+- El acceso es **de solo lectura**: nunca mueve, borra ni marca correos. El contenido de los correos reportados no se guarda ni se muestra, y los adjuntos no se descargan.
+- Solo se leen los reportes que llegan **después** de activar la conexión.
+
+---
+
+## Verificación
+
+HackBlock envía un correo de prueba. Repórtalo con el botón y confirmaremos que:
+
+- [ ] El reporte llega al buzón de reportes.
+- [ ] HackBlock lo lee y lo asocia a tu usuario.
+
+---
+
+## Contacto
+
+¿Necesitas ayuda? Contacta con tu consultor de HackBlock o escribe a [contacto@hack-block.com](mailto:contacto@hack-block.com).

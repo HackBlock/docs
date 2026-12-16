@@ -1,90 +1,106 @@
 ---
-title: "Guía Whitelisting Google Workspace"
-description: "Guía completa."
+title: "Whitelisting en Google Workspace"
+description: "Configuración única por cliente, por cabecera, para que los simulacros de HackBlock lleguen a bandeja."
 ---
 
-# Whitelisting en Google Workspace
-
-Guía paso a paso para que el equipo de IT configure las exclusiones necesarias en Google Admin antes de iniciar una simulación de phishing autorizada con HackBlock.
+Guía para que el equipo de IT configure Gmail en Google Workspace antes de los simulacros de phishing de HackBlock.
 
 **Plataforma:** Google Workspace (Gmail)  
-**Tipo:** Prerrequisito | Debe completarse antes del inicio de campaña
+**Tipo:** Prerrequisito. Se configura una sola vez.
+
+<Note>
+**Se configura una vez y no hay que volver a tocarla.** El whitelisting se hace por cabecera, no por dominio ni por IP, así que no hay que cambiar nada cuando HackBlock rota los dominios de señuelo. Es la misma cabecera que en [Microsoft 365](guia-whitelist-defender).
+</Note>
 
 ---
 
-## ¿Por qué es necesario?
+## Valores que te facilita HackBlock
 
-Google Workspace analiza los emails entrantes en busca de spam, phishing y malware. Sin esta configuración, los emails de simulación serán bloqueados o desviados a la carpeta de spam antes de llegar al buzón del usuario, lo que invalida los resultados de la campaña.
+| Campo | Qué es |
+|-------|--------|
+| Cabecera y valor | La cabecera y el valor que te facilita HackBlock, en privado. |
+| IP o rango de envío | La IP o el rango CIDR desde el que HackBlock envía los correos. |
 
----
-
-## Datos de tu campaña
-
-| Campo                    | Valor                             |
-|--------------------------|-----------------------------------|
-| IP de envío (EJEMPLO)    | `1.1.1.1`                         |
-
-> **Nota:** Usa la/s IP/s que hayamos proporcionado para las campañas, añádelo/s también siguiendo los mismos pasos.
+<Warning>
+No uses valores de ejemplo de esta guía. Introduce siempre los que te facilita HackBlock.
+</Warning>
 
 ---
 
-## Paso 1 — Configurar la lista de IPs permitidas en Gmail
+## Paso 1. Regla de Content Compliance por cabecera
 
-**Ruta:** `admin.google.com` → Apps → Gmail → Spam, Phishing and Malware → **Email allowlist**
-
-### Instrucciones
-
-1. Accede al panel de administración de Google en [admin.google.com](https://admin.google.com).
-
-2. En el menú lateral, haz clic en **Apps**.
-
-3. En el desplegable, selecciona **Gmail**.
-
-4. Desplázate hasta el final de la página y haz clic en **Spam, Phishing and Malware**.
-
-5. Localiza el apartado **Email allowlist** y haz clic en **Edit**.
-
-6. Introduce la dirección IP que hayamos proporcionado:
-
-   ```
-   EJ: 1.1.1.1
-   ```
-
-7. Haz clic en **Save/Guardar**.
+<Steps>
+  <Step title="Abre Cumplimiento">
+    En [admin.google.com](https://admin.google.com), ve a **Apps** → **Google Workspace** → **Gmail** → **Cumplimiento**.
+  </Step>
+  <Step title="Crea la regla">
+    En **Content compliance**, pulsa **Configurar** o **Añadir otra regla**.
+  </Step>
+  <Step title="Aplica la regla al correo entrante">
+    En los mensajes afectados, marca **Entrante**.
+  </Step>
+  <Step title="Define la coincidencia por cabecera">
+    Usa **coincidencia avanzada de contenido** sobre la cabecera que te facilita HackBlock, con el valor que te facilita HackBlock.
+  </Step>
+  <Step title="Define la acción">
+    Selecciona **omitir el filtro de spam** para estos mensajes.
+  </Step>
+  <Step title="Guarda">
+    Pulsa **Guardar**.
+  </Step>
+</Steps>
 
 ---
 
-## Paso 2 — Verificar el whitelisting
+## Paso 2. Inbound Gateway
 
-Una vez completado el paso anterior, Tendremos que enviar un email de prueba a una cuenta del dominio. Verifica lo siguiente antes de confirmar:
+<Steps>
+  <Step title="Edita Inbound gateway">
+    En **Gmail** → **Spam, phishing y malware**, edita **Inbound gateway**.
+  </Step>
+  <Step title="Añade la IP de HackBlock">
+    Añade la IP o el rango de HackBlock en **Gateway IPs** y activa **Detectar automáticamente la IP externa**.
+  </Step>
+  <Step title="No rechaces el resto del correo">
+    Deja **sin marcar** la opción **Rechazar todo el correo que no venga de las IP de la puerta de enlace**.
+  </Step>
+  <Step title="Guarda">
+    Pulsa **Guardar**.
+  </Step>
+</Steps>
 
-- [ ] **El email llega al buzón de entrada** — No debe aparecer en spam ni ser bloqueado. Si no lo encuentras, revisa el registro de actividad en la consola de administración de Google.
-- [ ] **El enlace dentro del email funciona** — Si incluimos algún enlace en el correo, al hacer clic debe redirigir correctamente sin páginas de advertencia intermedias.
+<Warning>
+No pongas la misma IP en el **Inbound gateway** y en el **Email allowlist**. Google ignora la del allowlist por la forma en que determina el remitente real.
+</Warning>
 
-> **Importante:** Confirma con nosotros una vez superada la verificación. La campaña no se iniciará hasta recibir esta confirmación.
+---
+
+## Verificación
+
+HackBlock envía un correo de prueba a una cuenta de tu dominio. Comprueba que:
+
+- [ ] **Llega a la bandeja de entrada**, no a spam.
+- [ ] **El enlace abre** sin aviso.
+- [ ] **No aparece el banner amarillo** de advertencia.
+
+<Note>
+Si aparece el banner amarillo, es un tema de autenticación del dominio (SPF, DKIM, DMARC) y lo gestiona HackBlock. Los cambios en Gmail pueden tardar **hasta una hora** en propagarse: espera antes de repetir la prueba.
+</Note>
 
 ---
 
 ## Troubleshooting
 
-### El email llega a spam
+### El correo llega a spam o no aparece
 
-Revisa que la IP `EJ: 1.1.1.1` está correctamente introducida en el Email allowlist. Un error tipográfico es la causa más habitual. Puedes verificar el estado del email desde **Admin** → **Reporting** → **Email Log Search**.
-
-### El email no aparece en ningún sitio
-
-Usa el **Email Log Search** en la consola de administración (`admin.google.com` → Reporting → Email Log Search) para rastrear el mensaje por remitente o destinatario y ver en qué punto fue bloqueado.
-
-### El enlace del email no funciona
-
-Google Workspace no dispone de un sistema equivalente a Safe Links de Microsoft, por lo que el bloqueo de enlaces suele estar causado por otra herramienta de seguridad adicional (proxy, endpoint protection, etc.). Revisa si tu organización tiene capas de seguridad adicionales y contacta con HackBlock.
+Usa **Email Log Search** en la consola de administración (**Informes** → **Email Log Search**) para rastrear el mensaje por remitente o destinatario. Comprueba que la regla de Content Compliance está activa y que la cabecera y el valor están bien escritos.
 
 ### Tienes otras herramientas de seguridad
 
-El Email allowlist de Google no es el único punto de control. Si tu organización usa Proofpoint, Mimecast, Zscaler u otra solución, es necesario configurar exclusiones adicionales. Contacta con HackBlock.
+Si tu organización usa Proofpoint, Mimecast, Zscaler u otra solución, también hay que configurarla. Contacta con HackBlock.
 
 ---
 
 ## Contacto
 
-¿Necesitas ayuda durante el proceso? Contacta con tu consultor de HackBlock o escribe a [contacto@hack-block.com](mailto:contacto@hack-block.com).
+¿Necesitas ayuda? Contacta con tu consultor de HackBlock o escribe a [contacto@hack-block.com](mailto:contacto@hack-block.com).
