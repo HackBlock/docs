@@ -41,6 +41,7 @@
             "group": "Reporte y medición",
             "pages": [
               "paginas/reporte-microsoft-365",
+              "paginas/reporte-microsoft-365-multitenant",
               "paginas/reporte-google-workspace"
             ]
           },

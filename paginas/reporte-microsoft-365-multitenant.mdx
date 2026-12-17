@@ -1,0 +1,143 @@
+---
+title: "Reporting en Microsoft 365 con varios tenants (multi-tenant)"
+description: "Cómo medir el reporting rate cuando tu organización tiene varios tenants de Microsoft 365."
+---
+
+Guía para organizaciones con **más de un tenant de Microsoft 365** (por ejemplo, varias filiales o marcas con su propio tenant) que quieren medir el *reporting rate* con HackBlock.
+
+**Plataforma:** Microsoft 365 (Exchange Online + Entra ID), varios tenants  
+**Tipo:** Complemento de [Reporte en Microsoft 365](reporte-microsoft-365). Se configura una sola vez.
+
+<Note>
+Si tu organización tiene **un solo tenant**, no necesitas esta guía: sigue [Reporte en Microsoft 365](reporte-microsoft-365).
+</Note>
+
+---
+
+## Cómo funciona la lectura de reportes
+
+Antes de elegir un escenario, conviene saber cómo lee HackBlock los reportes:
+
+- HackBlock lee el buzón de reportes **solo por Microsoft Graph**, con acceso de aplicación (*app-only*). No lee buzones de Gmail ni por IMAP.
+- En la plataforma de HackBlock, **cada cliente tiene como máximo un buzón de reportes**. Ese buzón guarda su propio Tenant ID, App (client) ID, secret y dirección de buzón, así que **apunta a un único tenant**.
+- Los reportes que llegan a un buzón **solo cuentan para las campañas de ese cliente** en la plataforma.
+- El acceso se autoriza con **RBAC para aplicaciones de Exchange Online**, sin añadir permisos de API en Entra. El *service principal* y la asignación de rol **viven dentro de cada tenant**.
+
+Por eso, con varios tenants hay dos formas de hacerlo.
+
+---
+
+## Caso A (recomendado): un solo buzón para todos los tenants
+
+Los reportes de todos tus tenants se reenvían a **un único buzón compartido** en uno de ellos, al que llamaremos **tenant principal**.
+
+<CardGroup cols={2}>
+  <Card title="Una sola pieza que configurar" icon="circle-check">
+    Una aplicación, una asignación de RBAC y un buzón de reportes, todo en el tenant principal.
+  </Card>
+  <Card title="Un solo cliente en HackBlock" icon="layer-group">
+    Todas las campañas siguen en el mismo cliente de la plataforma, y el reporting rate sale consolidado.
+  </Card>
+</CardGroup>
+
+### Paso 1. Buzón y acceso en el tenant principal
+
+En el tenant principal, sigue los pasos 1 a 3 de [Reporte en Microsoft 365](reporte-microsoft-365): crea el buzón compartido, configura el botón de reportar y da acceso de lectura a HackBlock con la aplicación de Entra ID y RBAC para aplicaciones.
+
+### Paso 2. Botón de reportar en los demás tenants
+
+<Steps>
+  <Step title="Crea un buzón de reportes local">
+    En cada tenant secundario, crea un buzón compartido para reportes. Puede ser un **buzón compartido sin licencia**.
+  </Step>
+  <Step title="Configura el botón de reportar">
+    En el portal de Defender de ese tenant, ve a **Configuración** → **Correo electrónico y colaboración** → **Configuración de mensajes notificados por el usuario**. Activa el botón de reportar y envía los reportes a ese buzón local, igual que en el Paso 2 de [Reporte en Microsoft 365](reporte-microsoft-365).
+  </Step>
+</Steps>
+
+### Paso 3. Reenvía los reportes al buzón del tenant principal
+
+<Steps>
+  <Step title="Activa el reenvío del buzón local">
+    En el centro de administración de Exchange de cada tenant secundario, abre el buzón de reportes local y configura el **reenvío de correo** a la dirección del buzón de reportes del tenant principal. También puedes hacerlo con una **regla de flujo de correo** que redirija los mensajes de ese buzón.
+  </Step>
+  <Step title="Permite el reenvío externo para ese buzón">
+    El tenant principal es una organización distinta, así que es un reenvío **externo**. Si tu directiva contra correo no deseado saliente bloquea el reenvío automático, crea una excepción solo para el buzón de reportes local.
+  </Step>
+</Steps>
+
+<Note>
+No hace falta una aplicación ni RBAC en los tenants secundarios: HackBlock solo lee el buzón del tenant principal.
+</Note>
+
+<Warning>
+Antes de dar el Caso A por bueno, haz la prueba de reporte **desde cada tenant secundario** (ver [Verificación](#verificación)). Así confirmas que el reenvío llega al buzón principal y que el reporte se asocia al usuario correcto.
+</Warning>
+
+---
+
+## Caso B: un buzón de reportes por tenant
+
+Úsalo solo si no puedes consolidar los reportes en un buzón, por ejemplo por una política que prohíba el reenvío entre tenants.
+
+### Qué implica
+
+- **Acceso en cada tenant.** En cada tenant hay que dar acceso de lectura con aplicación + RBAC (Paso 3 de [Reporte en Microsoft 365](reporte-microsoft-365)). Hay dos formas:
+  - **Una aplicación por tenant**: cada tenant tiene su propio Tenant ID, App (client) ID y secret.
+  - **Una aplicación multi-tenant**: se registra una vez y su *service principal* se aprovisiona y se consiente en cada tenant. El App (client) ID y el secret son los mismos y cambia el Tenant ID.
+- **RBAC en cada tenant.** Con cualquiera de las dos formas, `New-ServicePrincipal`, `New-ManagementScope` y `New-ManagementRoleAssignment` se ejecutan **en cada tenant**, con el **Id. de objeto de la aplicación empresarial de ese tenant**. Ese ID es distinto en cada tenant, aunque la aplicación sea la misma.
+- **Un cliente de HackBlock por tenant.** Como cada cliente de la plataforma admite un solo buzón de reportes, HackBlock tiene que crear **un cliente por tenant**. Las campañas también se reparten: cada campaña pertenece a un tenant y sus reportes solo se cuentan ahí.
+
+<Warning>
+El Caso B **fragmenta tu organización en varios clientes** dentro de la plataforma de HackBlock. Hay más piezas que mantener (una aplicación o un service principal, un secret y un buzón por tenant), y los resultados de cada tenant salen por separado.
+</Warning>
+
+### Pasos
+
+<Steps>
+  <Step title="Configura cada tenant">
+    En **cada** tenant, sigue los pasos 1 a 3 de [Reporte en Microsoft 365](reporte-microsoft-365). Si usas una aplicación multi-tenant, en los tenants donde no la registraste crea su aplicación empresarial (en Cloud Shell: `New-AzADServicePrincipal -ApplicationId "<ID de aplicación (cliente)>"`) y usa **su** Id. de objeto en los comandos de RBAC.
+  </Step>
+  <Step title="Envía los datos de cada tenant a HackBlock">
+    Para cada tenant, envía a tu consultor por el canal privado acordado el **Tenant ID**, el **App (client) ID**, el **secret** y la **dirección del buzón**, indicando a qué tenant pertenece cada juego de datos.
+  </Step>
+</Steps>
+
+---
+
+## Whitelisting en varios tenants
+
+<Note>
+El whitelisting **se repite en cada tenant**: Entrega avanzada, regla de flujo de correo por cabecera y, si la usas, directiva de filtro de conexión. Cada tenant es una organización de Microsoft 365 independiente, así que no hay un atajo multi-tenant. Sigue [Whitelisting en Microsoft 365 (Defender)](guia-whitelist-defender) en cada uno.
+</Note>
+
+Esto aplica en los dos casos: aunque consolides los reportes (Caso A), los correos de simulación llegan a los buzones de cada tenant y cada uno tiene que dejarlos pasar.
+
+---
+
+## Comparativa rápida
+
+| | Caso A: un buzón | Caso B: un buzón por tenant |
+|---|---|---|
+| Aplicaciones en Entra | 1, en el tenant principal | 1 por tenant, o 1 multi-tenant con su service principal en cada tenant |
+| Asignaciones de RBAC | 1 | 1 por tenant |
+| Buzones leídos por HackBlock | 1 | 1 por tenant |
+| Clientes en la plataforma de HackBlock | 1 | 1 por tenant |
+| Campañas | Todas en el mismo cliente | Repartidas por tenant |
+| Esfuerzo de gestión | Bajo | Alto, y crece con cada tenant |
+
+---
+
+## Verificación
+
+Haz la prueba **con un usuario de cada tenant**:
+
+- [ ] **La conexión está en verde.** HackBlock comprueba en su plataforma que el estado del buzón de reportes aparece en verde: la aplicación se autenticó y leyó el buzón. En el Caso B, para el buzón de cada tenant.
+- [ ] **El permiso está aplicado.** Opcionalmente, en cada tenant donde hayas configurado RBAC, ejecuta `Test-ServicePrincipalAuthorization`, como en [Reporte en Microsoft 365](reporte-microsoft-365). El rol puede tardar **hasta 2 horas** en aplicarse.
+- [ ] **El reporte llega y se asocia.** HackBlock envía un correo de prueba, lo reportas con el botón y confirmamos que llega al buzón y se asocia a tu usuario.
+
+---
+
+## Contacto
+
+¿Necesitas ayuda para elegir el escenario? Contacta con tu consultor de HackBlock o escribe a [contacto@hack-block.com](mailto:contacto@hack-block.com).
