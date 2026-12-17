@@ -35,7 +35,9 @@ Los valores de esta guía son de ejemplo. Nunca publiques ni envíes por un cana
   <Step title="Crea un buzón compartido dedicado">
     En el centro de administración de Microsoft 365, crea un buzón compartido solo para reportes, por ejemplo `buzon-reportes@tudominio.com`. Usa el nombre que prefieras: solo tienes que comunicárselo a HackBlock.
 
-    Puede ser un **buzón compartido sin licencia**: no hace falta asignarle ninguna licencia de Microsoft 365.
+    <Note>
+    El buzón de reportes puede ser un **buzón compartido**, que es gratuito y no consume licencia (hasta 50 GB). Funciona igual porque el acceso es *app-only*: la aplicación se autentica como ella misma, no inicia sesión como el buzón. Solo necesitaría licencia si supera 50 GB o si quieres archivado o retención legal.
+    </Note>
   </Step>
 </Steps>
 
@@ -90,41 +92,32 @@ HackBlock necesita leer **solo** el buzón de reportes. Se hace con una aplicaci
     Necesitas el **Id. de objeto de la aplicación empresarial** (el *service principal*). Es el `$ObjectId` de los comandos.
 
     <Warning>
-    **No es el «Identificador de objeto» de Registros de aplicaciones → Información general.** Ese es el ID del registro de la aplicación, un GUID distinto. Si lo usas, `New-ServicePrincipal` falla con el error `AADServicePrincipalNotFound`.
+    **Cuidado con el «Id. de objeto»: hay dos y son distintos.**
+
+    No uses el **«Identificador de objeto»** que aparece en **Registros de aplicaciones** → **Información general**: ese es el del registro. El que necesitas es el de la **aplicación empresarial**:
+
+    **Entra ID** → **Aplicaciones empresariales**. Si no ves tu app en la lista, cambia el filtro **Tipo de aplicación** a **Todas las aplicaciones** y busca por el **Id. de aplicación (cliente)**. Abre la app y copia el **Id. de objeto** de esa hoja.
     </Warning>
 
-    Tienes tres formas de obtener el ID correcto:
+    #### Obtener el Id. de objeto por comando (alternativa al portal)
 
-    **Desde el portal**
+    Según dónde estés conectado:
 
-    1. En Entra ID, ve a **Aplicaciones empresariales**. Es una sección distinta de Registros de aplicaciones.
-    2. Cambia el filtro **Tipo de aplicación** a **Todas las aplicaciones**. Con el filtro por defecto tu aplicación no aparece.
-    3. Busca por el **Id. de aplicación (cliente)** y abre la aplicación.
-    4. En **Información general**, copia el **Id. de objeto**.
-
-    **Desde Azure Cloud Shell (PowerShell)**
+    **En Azure Cloud Shell (PowerShell)** ya estás autenticado con `Az`:
 
     ```powershell
     (Get-AzADServicePrincipal -ApplicationId "<ID de aplicación (cliente)>").Id
     ```
 
-    **Desde PowerShell en tu equipo, con Microsoft Graph**
+    **En una sesión de solo Exchange Online** no existen `Get-AzADServicePrincipal` ni `Get-MgServicePrincipal`. Instala Microsoft Graph una vez y úsalo:
 
     ```powershell
-    Install-Module Microsoft.Graph -Scope CurrentUser
-    ```
-
-    ```powershell
+    Install-Module Microsoft.Graph -Scope CurrentUser -Force
     Connect-MgGraph -Scopes "Application.Read.All"
-    ```
-
-    ```powershell
     (Get-MgServicePrincipal -Filter "appId eq '<ID de aplicación (cliente)>'").Id
     ```
 
-    <Note>
-    En una sesión que solo tiene Exchange Online PowerShell no existen `Get-AzADServicePrincipal` ni `Get-MgServicePrincipal`. Usa Cloud Shell, instala el módulo de Graph o copia el ID desde el portal.
-    </Note>
+    Si no devuelve nada, es que la aplicación empresarial aún no existe. Créala con `New-AzADServicePrincipal -ApplicationId "<ID de aplicación (cliente)>"` (en Cloud Shell) y vuelve a leer su `Id`.
   </Step>
   <Step title="Limita el acceso al buzón de reportes">
     Abre Azure Cloud Shell (PowerShell) o Exchange Online PowerShell y conéctate:
@@ -136,30 +129,26 @@ HackBlock necesita leer **solo** el buzón de reportes. Se hace con una aplicaci
     Si `Get-OrganizationConfig | Format-List IsDehydrated` devuelve `True`, ejecuta antes `Enable-OrganizationCustomization`.
 
     <Warning>
-    **Ejecuta los comandos de uno en uno.** Pega cada bloque por separado y espera a que vuelva a aparecer el prompt antes de pegar el siguiente. Si pegas varios juntos, `New-ManagementScope` se corta, arrastra el comando siguiente y falla con el error `'Application'`.
+    **Importante: ejecuta los comandos de uno en uno**, esperando a que vuelva el prompt. Si pegas los tres juntos, el `New-ManagementScope` se corta y arrastra el siguiente (error `A positional parameter cannot be found that accepts argument 'Application'`).
     </Warning>
 
-    **1. Define los valores** (sustituye los tres):
+    Primero define las variables:
 
     ```powershell
     $AppId    = "<ID de aplicación (cliente)>"
-    $ObjectId = "<ID de objeto de la aplicación empresarial>"
+    $ObjectId = "<Id. de objeto de la aplicación empresarial>"
     $Mailbox  = "<buzon-reportes@tudominio.com>"
     ```
 
-    **2. Registra la aplicación en Exchange:**
+    Luego, cada comando por separado:
 
     ```powershell
     New-ServicePrincipal -AppId $AppId -ObjectId $ObjectId -DisplayName "HackBlock Reporting Inbox"
     ```
 
-    **3. Crea el ámbito limitado al buzón de reportes:**
-
     ```powershell
     New-ManagementScope -Name "HackBlock Reporting Inbox mailbox" -RecipientRestrictionFilter "PrimarySmtpAddress -eq '$Mailbox'"
     ```
-
-    **4. Asigna el permiso de lectura solo sobre ese ámbito:**
 
     ```powershell
     New-ManagementRoleAssignment -App $ObjectId -Role "Application Mail.Read" -CustomResourceScope "HackBlock Reporting Inbox mailbox"
@@ -185,13 +174,13 @@ HackBlock necesita leer **solo** el buzón de reportes. Se hace con una aplicaci
 
 ### Comprueba el permiso (opcional)
 
-En Exchange Online PowerShell, comprueba que la aplicación puede leer el buzón de reportes:
+Comprueba que el permiso quedó aplicado (puede tardar **hasta 2 horas**):
 
 ```powershell
-Test-ServicePrincipalAuthorization -Identity "HackBlock Reporting Inbox" -Resource "<buzon-reportes@tudominio.com>"
+Test-ServicePrincipalAuthorization -Identity "HackBlock Reporting Inbox" -Resource $Mailbox | Format-List
 ```
 
-El resultado debe mostrar el rol `Application Mail.Read` con `InScope` en `True`. Si sale `False` justo después de crear la asignación, espera: el rol puede tardar **hasta 2 horas** en aplicarse.
+Debe aparecer `RoleName: Application Mail.Read` con `GrantedPermissions: Mail.Read`.
 
 ### Prueba de reporte
 
