@@ -12,15 +12,24 @@ Guía para que el equipo de IT configure Microsoft Defender for Office 365 y Exc
 **Se configura una vez y no hay que volver a tocarla.** La configuración es válida para todas las campañas, aunque cambien los dominios de señuelo de cada simulacro.
 </Note>
 
+<Note>
+**¿Tu organización tiene varios tenants de Microsoft 365?** Repite los Pasos 1 a 3 en **cada** tenant: son organizaciones independientes. Los valores son los mismos en todos.
+</Note>
+
+| Paso | Obligatorio |
+|------|-------------|
+| Paso 1. Entrega avanzada | **Sí** |
+| Paso 2. Regla de flujo de correo por cabecera | **Sí** |
+| Paso 3. Directiva de filtro de conexión | No, opcional |
+
 ---
 
 ## Valores que te facilita HackBlock
 
 | Campo | Qué es |
 |-------|--------|
-| Dominio DKIM | El dominio fijo con el que HackBlock firma todos sus envíos. No es un dominio de campaña. |
+| Dominio DKIM | El dominio fijo con el que HackBlock firma todos sus envíos. No es el remitente visible ni un dominio de campaña. |
 | IP o rango de envío | La IP o el rango CIDR desde el que HackBlock envía los correos. |
-| Patrones de URL de simulación | Uno o varios patrones con comodín de las páginas de simulación (formato `dominio/*` y, si aplica, `*.dominio/*`). |
 | Cabecera y valor | La cabecera y el valor que te facilita HackBlock, en privado, para la regla de flujo de correo. |
 
 <Warning>
@@ -33,7 +42,7 @@ No uses valores de ejemplo de esta guía. Introduce siempre los que te facilita 
 
 ---
 
-## Paso 1. Entrega avanzada
+## Paso 1. Entrega avanzada (obligatorio)
 
 Es el mecanismo principal. Indica a Defender que los correos y enlaces de HackBlock son una simulación de phishing autorizada.
 
@@ -56,9 +65,13 @@ Es el mecanismo principal. Indica a Defender que los correos y enlaces de HackBl
     ![Pestaña Simulación de phishing](/images/whitelist-defender/whitelist-defender-4.png)
   </Step>
   <Step title="Rellena los valores de HackBlock">
-    - **Dominio:** el dominio DKIM fijo de HackBlock, no un dominio de campaña.
+    - **Dominio:** el **dominio de firma DKIM fijo** de HackBlock. **No** es el remitente visible del correo, que es el dominio de señuelo de cada campaña y cambia en cada simulacro.
     - **IP de envío:** la IP o el rango CIDR de HackBlock.
-    - **Direcciones URL de simulación a permitir:** todos los patrones con comodín que te facilita HackBlock, uno por línea (formato `dominio/*`). Evita que Safe Links bloquee, abra o reescriba los enlaces.
+    - **Direcciones URL de simulación a permitir:** **déjalo vacío.** Es opcional y solo se rellena si hace falta (ver la nota de abajo).
+
+    <Note>
+    **Por qué el campo de URL va vacío.** El simulacro ya se identifica por el dominio DKIM y la IP. Listar las URL revelaría los señuelos y obligaría a cambiarlas en cada campaña. Solo se rellena si, en la [verificación](#verificación), un enlace se reescribe o Safe Links lo bloquea. En ese caso, HackBlock te facilita el patrón (formato `dominio/*`).
+    </Note>
 
     ![Campos de Entrega avanzada](/images/whitelist-defender/whitelist-defender-5.png)
   </Step>
@@ -71,7 +84,7 @@ Es el mecanismo principal. Indica a Defender que los correos y enlaces de HackBl
 
 ---
 
-## Paso 2. Regla de flujo de correo por cabecera
+## Paso 2. Regla de flujo de correo por cabecera (obligatorio)
 
 Es un refuerzo que no depende del dominio: funciona aunque HackBlock rote los dominios de señuelo.
 
@@ -84,6 +97,8 @@ Es un refuerzo que no depende del dominio: funciona aunque HackBlock rote los do
   </Step>
   <Step title="Define la acción">
     **Modificar las propiedades del mensaje** → **establecer el nivel de confianza de correo no deseado (SCL)** → **Omitir el filtrado de correo no deseado**.
+
+    Esa opción del desplegable equivale a **SCL = -1**.
   </Step>
   <Step title="Guarda la regla">
     Guarda la regla y comprueba que queda habilitada.
@@ -97,6 +112,8 @@ Esta regla omite el filtro de spam, pero **no** el de malware ni el de phishing 
 ---
 
 ## Paso 3. Directiva de filtro de conexión (opcional)
+
+Este paso no es obligatorio. Añádelo como refuerzo si tu organización lo prefiere.
 
 <Steps>
   <Step title="Abre la directiva de filtro de conexión">
@@ -128,6 +145,8 @@ HackBlock envía un correo de prueba a una cuenta de tu dominio. Comprueba que:
 - [ ] **El enlace funciona** sin aviso de Safe Links.
 - [ ] **El enlace no se reescribe** a `safelinks.protection.outlook.com`.
 
+Si el enlace se reescribe o Safe Links lo bloquea, avisa a HackBlock: te facilitará el patrón para el campo **Direcciones URL de simulación a permitir** del Paso 1.
+
 <Warning>
 Ninguna campaña arranca hasta que confirmes estos tres puntos con HackBlock.
 </Warning>
@@ -142,7 +161,7 @@ Revisa que la IP o el rango de HackBlock está bien escrito en la Entrega avanza
 
 ### Safe Links bloquea o reescribe el enlace
 
-Revisa el campo **Direcciones URL de simulación a permitir** en la Entrega avanzada. El patrón debe terminar en el comodín `/*`.
+Pide a HackBlock el patrón de URL y añádelo en el campo **Direcciones URL de simulación a permitir** de la Entrega avanzada. Si ya lo añadiste, revisa que termina en el comodín `/*`.
 
 ### Tienes otras herramientas de seguridad
 

@@ -40,6 +40,10 @@ Los reportes de todos tus tenants se reenvían a **un único buzón compartido**
   </Card>
 </CardGroup>
 
+### Cómo elegir el tenant principal
+
+Elige el tenant donde está el **equipo de IT central**, que es quien mantiene el buzón y la aplicación. Si no hay uno claro, elige el tenant con **más usuarios**: así la mayoría de reportes llega sin reenvío.
+
 ### Paso 1. Buzón y acceso en el tenant principal
 
 En el tenant principal, sigue los pasos 1 a 3 de [Reporte en Microsoft 365](reporte-microsoft-365): crea el buzón compartido, configura el botón de reportar y da acceso de lectura a HackBlock con la aplicación de Entra ID y RBAC para aplicaciones.
@@ -57,12 +61,73 @@ En el tenant principal, sigue los pasos 1 a 3 de [Reporte en Microsoft 365](repo
 
 ### Paso 3. Reenvía los reportes al buzón del tenant principal
 
+<Warning>
+**El reenvío debe conservar el correo original reportado: reenvíalo como datos adjuntos.** HackBlock asocia cada reporte al empleado usando el correo original (su Message-ID, el identificador de destinatario o el código de la campaña). Si el correo se reenvía **en línea**, como un reenvío normal, esos datos se pierden: HackBlock no puede asociar el reporte al usuario y **no cuenta**.
+</Warning>
+
+Elige **una** de estas dos opciones en cada tenant secundario.
+
+#### Opción A: regla de reenvío como adjunto en el buzón local
+
 <Steps>
-  <Step title="Activa el reenvío del buzón local">
-    En el centro de administración de Exchange de cada tenant secundario, abre el buzón de reportes local y configura el **reenvío de correo** a la dirección del buzón de reportes del tenant principal. También puedes hacerlo con una **regla de flujo de correo** que redirija los mensajes de ese buzón.
+  <Step title="Conéctate a Exchange Online del tenant secundario">
+    ```powershell
+    Connect-ExchangeOnline
+    ```
   </Step>
-  <Step title="Permite el reenvío externo para ese buzón">
-    El tenant principal es una organización distinta, así que es un reenvío **externo**. Si tu directiva contra correo no deseado saliente bloquea el reenvío automático, crea una excepción solo para el buzón de reportes local.
+  <Step title="Crea la regla de reenvío como adjunto">
+    Sustituye las dos direcciones y ejecuta:
+
+    ```powershell
+    New-InboxRule -Mailbox "buzon-reportes@filial.com" -Name "Reenviar reportes a HackBlock" -ForwardAsAttachmentTo "buzon-reportes@tudominio.com"
+    ```
+
+    `-Mailbox` es el buzón de reportes local de este tenant y `-ForwardAsAttachmentTo`, el buzón de reportes del tenant principal.
+
+    También puedes crearla desde Outlook en la web: abre el buzón compartido local, ve a **Configuración** → **Correo** → **Reglas** y elige la acción **Reenviar como datos adjuntos a**.
+  </Step>
+</Steps>
+
+#### Opción B: regla de flujo de correo
+
+<Steps>
+  <Step title="Crea una regla nueva">
+    En el centro de administración de Exchange del tenant secundario, ve a **Flujo de correo** → **Reglas** y crea una regla nueva.
+  </Step>
+  <Step title="Define la condición">
+    **El destinatario es** el buzón de reportes local.
+  </Step>
+  <Step title="Define la acción">
+    **Redirigir el mensaje a** el buzón de reportes del tenant principal. La redirección entrega el **mensaje original sin modificar**: no lo reenvía en línea.
+  </Step>
+  <Step title="Guarda la regla">
+    Guarda la regla y comprueba que queda habilitada.
+  </Step>
+</Steps>
+
+<Warning>
+No reenvíes los reportes a mano desde Outlook: un reenvío manual va **en línea** y el reporte no cuenta. Usa una de las dos opciones de arriba y confirma con la [verificación](#verificación) que el correo original llega intacto.
+</Warning>
+
+### Paso 4. Permite el reenvío externo solo para el buzón local
+
+El tenant principal es una organización distinta, así que el reenvío es **externo**. Por defecto, Microsoft 365 bloquea el reenvío automático externo. Crea una excepción solo para el buzón local:
+
+<Steps>
+  <Step title="Abre las directivas contra correo no deseado">
+    En el portal de [Microsoft Defender](https://security.microsoft.com) del tenant secundario, ve a **Correo electrónico y colaboración** → **Directivas y reglas** → **Directivas de amenazas** → **Contra el correo no deseado**.
+  </Step>
+  <Step title="Crea una directiva saliente">
+    Pulsa **Crear directiva** → **Saliente** y ponle un nombre, por ejemplo `Reenvío de reportes a HackBlock`.
+  </Step>
+  <Step title="Limítala al buzón local">
+    En **Usuarios, grupos y dominios**, añade **solo** el buzón de reportes local.
+  </Step>
+  <Step title="Activa el reenvío automático">
+    En **Reglas de reenvío** → **Reglas de reenvío automático**, elige **Activado: el reenvío está habilitado**.
+  </Step>
+  <Step title="Guarda">
+    Revisa y pulsa **Crear**. El resto de buzones sigue con la directiva por defecto.
   </Step>
 </Steps>
 
@@ -71,7 +136,7 @@ No hace falta una aplicación ni RBAC en los tenants secundarios: HackBlock solo
 </Note>
 
 <Warning>
-Antes de dar el Caso A por bueno, haz la prueba de reporte **desde cada tenant secundario** (ver [Verificación](#verificación)). Así confirmas que el reenvío llega al buzón principal y que el reporte se asocia al usuario correcto.
+Antes de dar el Caso A por bueno, haz la prueba de reporte **desde cada tenant secundario** (ver [Verificación](#verificación)). Así confirmas que el reenvío llega al buzón principal **con el correo original** y que el reporte se asocia al usuario correcto.
 </Warning>
 
 ---
@@ -135,6 +200,12 @@ Haz la prueba **con un usuario de cada tenant**:
 - [ ] **La conexión está en verde.** HackBlock comprueba en su plataforma que el estado del buzón de reportes aparece en verde: la aplicación se autenticó y leyó el buzón. En el Caso B, para el buzón de cada tenant.
 - [ ] **El permiso está aplicado.** Opcionalmente, en cada tenant donde hayas configurado RBAC, ejecuta `Test-ServicePrincipalAuthorization`, como en [Reporte en Microsoft 365](reporte-microsoft-365). El rol puede tardar **hasta 2 horas** en aplicarse.
 - [ ] **El reporte llega y se asocia.** HackBlock envía un correo de prueba, lo reportas con el botón y confirmamos que llega al buzón y se asocia a tu usuario.
+- [ ] **En el Caso A, desde cada tenant secundario.** Reporta un correo de prueba desde un usuario de **cada** tenant secundario y confirma que:
+  - llega al buzón del tenant principal;
+  - llega **con el correo original** como adjunto o sin modificar, no reenviado en línea;
+  - HackBlock lo asocia al usuario que lo reportó.
+
+  Si llega pero no se asocia, el reenvío no está conservando el original: revisa el [Paso 3](#paso-3-reenvía-los-reportes-al-buzón-del-tenant-principal).
 
 ---
 
